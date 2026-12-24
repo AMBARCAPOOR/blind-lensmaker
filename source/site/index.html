@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The blind lensmaker</title>
+<meta name="claude:search" content="An interactive experiment in which a program that knows only how glass bends light breeds camera lenses from a flat pane of glass. Drag through one lens's ancestry and watch a night photograph come into focus, pull focus and close the iris in a live ray-traced camera, then load any of the evolved lenses. Dark plum page with mint glass drawings; an evolution simulator, optics toy and virtual camera.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+:root{color-scheme:dark;--plum:#38153f;--deep:#26102c;--lift:#4c2255;--ink:#f7eef8;--soft:#d9c3dd;--glass:#a9ecd6;--warm:#ffb469;--rose:#ff8fa3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--plum);color:var(--ink);font:18px/1.55 Newsreader,Georgia,serif;overflow-x:clip}
+h1,h2,h3,button,label,output,.ui{font-family:Jost,Futura,"Century Gothic",sans-serif}
+h1{font-weight:500;font-size:clamp(34px,4.6vw,58px);line-height:1.02;margin:0;letter-spacing:-.01em}
+h2{font-weight:500;font-size:clamp(27px,3.2vw,40px);line-height:1.1;margin:0 0 .5em;max-width:22em;text-wrap:balance}
+p{margin:0 0 1em;max-width:34em}a{color:var(--glass)}
+.band{padding:clamp(36px,5vw,76px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#top{padding-top:clamp(18px,2.4vw,34px);padding-bottom:clamp(28px,3vw,48px)}
+.stage{display:grid;gap:clamp(16px,2vw,30px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.stage{grid-template-columns:minmax(0,4fr) minmax(0,8fr);grid-template-rows:auto 1fr}.shot{grid-area:1/2/3/3}}
+.say p{margin:14px 0 0}
+#view{position:relative;background:#0b0711 url(still.jpg) center/cover;aspect-ratio:3/2;overflow:hidden;border-radius:3px}
+#cam{display:block;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+#msg{position:absolute;inset:auto 0 0 0;padding:12px 16px;font:400 15px/1.35 Jost,sans-serif;background:rgba(20,8,26,.82)}#msg:empty{display:none}
+#draw{display:block;width:100%;height:auto;max-height:min(33vh,330px);margin-top:6px}
+.panel{display:grid;gap:10px;align-content:start}
+.row{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline}.row label{font-weight:500;font-size:16px}.row output{justify-self:end;font-size:16px;color:var(--soft);text-align:right}
+.row input{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--lift)}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--lift)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 0 0 5px var(--plum)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 0 0 5px var(--plum)}
+#age::-webkit-slider-thumb{background:var(--warm)}#age::-moz-range-thumb{background:var(--warm)}
+button{font-size:16px;font-weight:500;min-height:44px;padding:8px 16px;border:0;border-radius:3px;background:var(--lift);color:var(--ink);cursor:pointer}
+button:hover{background:#613069}button[aria-pressed=true]{background:var(--glass);color:#1c2b27}button.go{background:var(--warm);color:#33180a}button.go:hover{background:#ffc68e}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.btns button{padding:8px 13px}
+#life{font:400 17px/1.4 Jost,sans-serif;min-height:4.3em}#life b{font-weight:500;color:var(--warm)}
+</style>
+<header class="band" id="top"><div class="in stage">
+<div class="say">
+<h1>The blind lensmaker</h1>
+<p>Nobody designed the lens that took this picture. It began as one flat pane of glass, and a program that knows nothing except how glass bends light bred it into a camera lens.</p>
+<p>Drag the orange dial to walk back through its ancestors.</p>
+</div>
+<div class="shot"><div id="view"><canvas id="cam" aria-label="Photograph of a lamp-lit model of the planets at night, taken through the evolved lens"></canvas><div id="msg" role="status">Grinding glass…</div></div>
+<svg id="draw" role="img" aria-label="Cross-section of the lens with light passing through it"></svg></div>
+<div class="panel">
+<div class="row"><label for="age">Ancestor</label><output id="ageO"></output><input type="range" id="age" min="0" max="1" value="1"></div>
+<div id="life" aria-live="polite"></div>
+<div class="btns"><button class="go" id="play">Watch it evolve</button><button id="home" hidden>Back to the first lens</button></div>
+<div class="row" style="margin-top:14px"><label for="dist">Focus</label><output id="distO"></output><input type="range" id="dist" min="0" max="1000" value="200"></div>
+<div class="row"><label for="stop">Iris</label><output id="stopO"></output><input type="range" id="stop" min="0" max="18" value="0"></div>
+</div>
+</div></header>
+
+<style>
+#desk{background:var(--deep)}#desk .in{display:grid;gap:34px 52px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}#desk h2{font-size:24px}
+</style>
+<section class="band" id="desk"><div class="in">
+<div><h2>Your marks</h2><div class="btns" id="marks"></div><div class="btns" style="margin-top:14px"><button class="go" id="pull">Pull focus, Earth to Jupiter</button></div></div>
+<div><h2>Shape of the iris</h2><div class="btns" id="blades"><button data-b="0" aria-pressed="true">Round hole</button><button data-b="6" aria-pressed="false">6 blades</button><button data-b="9" aria-pressed="false">9 blades</button></div>
+<p style="margin:14px 0 0;font-size:17px">Close the iris a stop or two and the discs behind the planets take its shape.</p></div>
+<div><h2>Nothing is blurred on purpose</h2><p style="font-size:17px;margin:0">Every speck is a ray of one colour traced through each glass surface to the sensor. The soft discs, their squeezed shape near the edges and the colour fringes are the lens’s own faults. The picture starts grainy and clears as more light arrives. Click anything in it to focus there.</p></div>
+</div></section>
+
+<style>
+#idea .in{display:grid;gap:30px 64px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+#idea ul{list-style:none;margin:0;padding:0;display:grid;gap:0}#idea li{padding:11px 0;border-top:1px solid #6a4272}#idea li:last-child{border-bottom:1px solid #6a4272}
+#idea li b{font:500 18px/1.3 Jost,sans-serif;color:var(--glass)}
+</style>
+<section class="band" id="idea"><div class="in">
+<div><h2>What it was told, and what it wasn’t</h2>
+<p>Cinema has leaned on a handful of lens designs for more than a century. I wanted to know whether that is because they are the best answers, or because everyone learned from the same teachers. So I took the teachers away.</p>
+<p>The program knows the law that says how much a ray bends when it enters glass, and the catalogue of 69 real glasses it may use. It is asked for one thing: light from any direction in a full-frame 50 mm f/2 view should land where a perfect lens would put it. It has never been told what a lens looks like. The only limits are practical ones: 28 mm of clearance in front of the sensor, no more than 82 mm of length and 60 mm of width, and a small cost for every extra piece.</p>
+<p>Every run starts with 18 flat panes. The young differ from their parents by an accident, get a short childhood in which small changes to curves and gaps are kept if they help, and then the sharpest 18 live. A kind of lens may fill at most a few of the places, so one lucky family can’t crowd out the rest. After 450 generations, or 300 in the smaller worlds, the winner gets a long polish.</p></div>
+<div><h2>The accidents</h2><ul id="acc"></ul></div>
+</div></section>
+
+<style>
+#wall{background:var(--deep)}#txt{columns:2 340px;column-gap:56px;max-width:1000px}#txt p{break-inside:avoid;max-width:none}
+.world{margin-top:34px}.world h3{font-weight:500;font-size:22px;line-height:1.2;margin:0}.world>p{margin:4px 0 14px;font-size:17px;color:var(--soft);max-width:44em}
+.grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(138px,1fr))}
+.tile{display:block;width:100%;text-align:left;background:var(--plum);padding:10px 10px 8px;min-height:0;font-weight:400;font-size:15px;line-height:1.3}
+.tile svg{display:block;width:100%;height:auto;margin-bottom:6px;color:var(--glass)}.tile.human svg{color:#ffc68e}.tile[aria-pressed=true] svg{color:#17423a}.tile span{color:var(--soft);font-size:14px;display:block}.tile.human{background:#5a3324}.tile[aria-pressed=true]{background:var(--glass);color:#14231f}.tile[aria-pressed=true] span{color:#27453c}
+</style>
+<section class="band" id="wall"><div class="in">
+<h2 id="wallH">With three pieces of glass, history repeats itself. With six, it hardly ever does.</h2><div id="txt"><p id="wallP">Given three pieces of glass, 15 of 20 runs grew the same plan: one lens that gathers light, one that spreads it, one that gathers it again. Dennis Taylor patented that in 1893. Given four pieces, the two sharpest runs grew the Ernostar of the 1920s turned back to front, and a four-piece camera for phones has been described as <a href="https://www.frontiersin.org/articles/10.1515/aot-2012-0069/pdf">just that, an inverted Ernostar</a>.</p><p id="wallQ">Given six pieces, 20 runs came up with 16 different plans, and not one of 40 built the Double Gauss, the near-symmetrical plan that <a href="https://en.wikipedia.org/wiki/Double-Gauss_lens">most fast standard lenses were based on for sixty years</a>. Free to put the iris anywhere, 8 of 20 put it in front of all the glass. </p><p id="hand">So I ran it ten more times, starting from the human Double Gauss instead of a flat pane, free to change anything. After 450 generations nine of the ten were still Double Gausses. Evolution never found that hill by itself, but once it stood on it, it hardly ever left.</p><p id="wallR">Pick any tile to shoot through that lens.</p></div>
+<div id="worlds"></div>
+</div></section>
+
+<style>
+#race svg{display:block;width:100%;height:auto;overflow:visible}#race text{font-family:Jost,sans-serif}
+#race .two{display:grid;gap:26px 64px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));margin-top:34px}
+</style>
+<section class="band" id="race"><div class="in">
+<h2 id="raceH">The Double Gauss still beats 35 of the 40 six-piece lenses, but not the best of them</h2><p id="raceP">Each dot is one run from scratch. The orange lines are textbook human designs, tuned to the same rules by the same program with far more patience than the blind lenses got: three attempts of 2,500 rounds each, against one of 600. Blur is measured with directions, colours and rays that evolution never saw.</p>
+<svg id="strip" role="img" aria-label="Average blur of every evolved lens compared with the two textbook designs"></svg>
+<div class="two"><div><h3 style="font-weight:500;font-size:24px;margin:0 0 .4em">How I know the light is right</h3><p id="chk">I sent the same rays through all 70 lenses with <a href="https://github.com/optiland/optiland">Optiland</a>, an independent open-source optics package, 62,000 rays in all, and compared where each one landed. (Eighteen more squeezed through one program and not the other.) With both using the same glass figures, they agreed to better than a millionth of a millimetre. The page itself uses a smooth curve fitted to those figures, which moves a ray by 1.4 thousandths of a millimetre at worst. The glass comes from the Schott catalogue, and the human designs from the same package.</p></div>
+<div><h3 style="font-weight:500;font-size:24px;margin:0 0 .4em">What this does not show</h3><p id="cav">The Double Gauss has not been beaten in the real world. My rules reward sharpness at f/2 with the scene far away. They ignore what it costs to grind and centre the glass, reflections between surfaces, breathing, and how a lens behaves up close. 40 runs is also a small sample, so the Double Gauss may turn up if you run it long enough.</p></div></div>
+</div></section>
+<script src="optics.js"></script><script src="camera.js"></script><script src="page.js"></script>
+</body></html>
