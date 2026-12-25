@@ -121,7 +121,7 @@ addEventListener('resize', () => { if (lens) shoot(); }); const io = new Interse
   accidents(); wall(); strip(); const ro = new ResizeObserver(strip); ro.observe($('race'));
   focusT = tOf(Camera.MARKS[1][1]); aim = land(Camera.MARKS[1]); $('dist').value = Math.round(focusT * 1000); $('cam').style.opacity = 0; await load(D.hero);
   // the still photograph stays up, and the dials work, while the camera gets ready
-  cam = await Camera.create($('cam'), m => { $('msg').textContent = m + ' This still was taken with the first lens. The drawings and dials still work.'; $('cam').hidden = true; });
+  cam = await Camera.create($('cam'), m => { $('msg').textContent = m + ' This still was taken with the first lens. The drawings and dials still work.'; $('cam').hidden = $('punch').hidden = true; });
   if (cam) { $('msg').textContent = ''; $('cam').style.opacity = 1; shoot(); } window.ready = true; if (!window.HOLD) requestAnimationFrame(tick);
   window.dev = { size: () => [cam.w, $('cam').width], load, setAge, setFocus, fit, go: (n, s, p, q) => { fit(q || 1); for (let i = 0; i < n; i++) cam.step(s, p); cam.show(); cam.finish(); }, set stop(k) { stopK = k; shoot(); }, get D() { return D; } };
 })();
