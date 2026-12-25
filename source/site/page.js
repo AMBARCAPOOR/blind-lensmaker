@@ -6,8 +6,11 @@ const PHRASE = {
   nudge: 'Curves and gaps drift a little.', bend: 'One piece of glass bends.', flip: 'One piece turns back to front.', cross: 'The front half of one parent joins the back half of another.', grow: 'No accident this time; it just keeps growing up.', polish: 'The last polish. Every curve settles.' };
 const blur = r => r.blur / 1000;
 const um = r => { const b = blur(r); return b >= 1 ? b.toFixed(1) + ' mm' : b >= .1 ? b.toFixed(2) + ' mm' : (b * 1000).toFixed(b < .02 ? 1 : 0) + ' thousandths of a mm'; };
-let X0 = -34, D, line = [], cur = 0, lens, raw, cam, focusT = .3, stopK = 0, blades = 0, id = null, anim = 0, visible = true;
+let X0 = -34, D, line = [], cur = 0, lens, raw, cam, focusT = .3, stopK = 0, blades = 0, id = null, anim = 0, visible = true, aim = [0, 0], punched = false;
 const distOf = t => t > .9985 ? 1e7 : 450 / (1 - t), tOf = d => 1 - 450 / d;
+// where something in the scene lands in the picture, from -1 to 1 each way
+const land = m => { const k = 50 * (1 + 50 / (distOf(focusT) - 50)) / m[1]; return [m[2] * k / 18, m[3] * k / 12]; };
+const PUNCH = .25, crop = () => { if (!punched) return [0, 0, 1]; const e = 1 - PUNCH, c = v => Math.max(-e, Math.min(e, v)); return [c(aim[0]), c(aim[1]), PUNCH]; };
 const fnum = () => 2 * 2 ** (stopK / 6);
 
 // ---- drawing the glass ----
@@ -38,28 +41,35 @@ function drawLens(sensor, sr) {
 function tileSVG(r) { const L = O.build(r), z = L.S[L.S.length - 1].z, x0 = -12 + (z - 84) / 2 - 0; return `<svg viewBox="${Math.min(-10, x0)} -30 104 60" aria-hidden="true"><g transform="scale(1 -1)">${glassSVG(L, 'currentColor')}${holeSVG(L, L.stopR, 'currentColor')}</g></svg>`; }
 
 // ---- camera state ----
-let quality = 1, spp = 1, per = 500, last = 0, slow = 0, dirty = true;
-function shoot(quick) {
+let quality = 1, spp = 1, per = 500, last = 0, slow = 0, settle = 1, changed = 0;
+function shoot() {
+  changed = performance.now();
   raw = line[cur]; lens = O.build(raw); const sr = raw.stopR * 2 / fnum(), sensor = O.focus(lens, distOf(focusT), sr);
   drawLens(sensor, sr); const N = fnum();
-  if (cam) cam.set({ lens, sensor, stopR: sr, blades, expo: 5.1 * (N / 2) ** 2, bounds: O.pupilBounds(lens, sensor, sr), glass: D.glass });
+  if (cam) cam.set({ lens, sensor, stopR: sr, blades, expo: 5.1 * (N / 2) ** 2, bounds: O.pupilBounds(lens, sensor, sr), crop: crop(), glass: D.glass });
   const d = distOf(focusT); $('distO').textContent = d > 5e4 ? 'Infinity' : d >= 1000 ? (d / 1000).toFixed(d < 1e4 ? 2 : 0) + ' m' : Math.round(d / 10) + ' cm'; $('stopO').textContent = 'f/' + (N < 10 ? N.toFixed(1) : N.toFixed(0)).replace('.0', '');
   const near = Camera.MARKS.findIndex(m => Math.abs(tOf(m[1]) - focusT) < .006); [...$('marks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === near));
   $('ageO').textContent = raw.human ? 'Human design' : `${cur + 1} of ${line.length}, generation ${raw.gen}`;
   const n = raw.s.filter(s => s[2]).length; $('life').innerHTML = raw.human ? `${raw.name}, re-tuned to these rules. Average blur <b>${um(raw)}</b>` : `${PHRASE[raw.mut] || ''} ${n} ${n === 1 ? 'piece' : 'pieces'} of glass. Average blur <b>${um(raw)}</b>`;
 }
-function fit() { if (!cam) return; const r = $('view').getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(r.width * dpr), h = Math.round(w * 2 / 3); if ($('cam').width !== w) { $('cam').width = w; $('cam').height = h; }
-  const iw = Math.max(240, Math.round(Math.min(w, 1500) * quality / 6) * 6); cam.size(iw, Math.round(iw * 2 / 3)); }
+function fit(q) { if (!cam) return; const r = $('view').getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(r.width * dpr), h = Math.round(w * 2 / 3); if ($('cam').width !== w) { $('cam').width = w; $('cam').height = h; }
+  const iw = Math.max(240, Math.round(Math.min(w, 2200) * q / 6) * 6); cam.size(iw, Math.round(iw * 2 / 3)); }
+// while something is moving, a slow computer gets a smaller picture; once it is still, everyone gets the full one
 function tick(t) {
   requestAnimationFrame(tick); if (!cam || !lens || !visible) { last = 0; return; }
-  if (cam.frame * spp > 1600 && !anim) { last = 0; return; }
+  const moving = !!anim || performance.now() - changed < 700, q = moving ? quality : Math.max(quality, settle);
+  if (!moving && cam.frame * spp > 1600) { last = 0; return; }
   const dt = last ? t - last : 0; last = t;
-  if (dt) { slow = slow * .8 + dt * .2; if (slow > 60 && quality > .3) { if (spp > 1) spp = 1; else if (per > 600) per = 500; else quality *= .82; slow = 30; fit(); } else if (slow < 20 && cam.frame > 12) { if (per < 1500) per += 250; else if (spp < 4) spp++; slow = 28; } }
+  if (dt) { slow = slow * .8 + dt * .2;
+    if (moving && slow > 60 && quality > .3) { if (spp > 1) spp = 1; else if (per > 600) per = 500; else quality *= .82; slow = 30; }
+    else if (!moving && slow > 900 && settle > .5) { spp = 1; per = 500; settle *= .75; slow = 300; }
+    else if (slow < 20 && cam.frame > 12) { if (per < 1500) per += 250; else if (spp < 4) spp++; slow = 28; } }
   if (anim) { const k = Math.max(0, Math.min(1, (t - anim.t0) / anim.ms)); anim.f(k); if (k >= 1) { const e = anim.end; anim = 0; if (e) e(); } }
-  fit(); cam.step(spp, per); cam.show();
+  fit(q); cam.step(spp, per); cam.show();
 }
 const run = (ms, f, end) => { anim = { t0: performance.now(), ms, f, end }; };
 function setAge(i) { cur = Math.max(0, Math.min(line.length - 1, i)); $('age').value = cur; shoot(); }
+const go = m => { setFocus(tOf(m[1])); aim = land(m); if (punched) shoot(); };
 function setFocus(t) { focusT = Math.max(0, Math.min(1, t)); $('dist').value = Math.round(focusT * 1000); shoot(); }
 async function load(key, jump) {
   anim = 0; $('play').textContent = 'Watch it evolve'; const h = D.humans.find(x => x.id === key);
@@ -94,20 +104,25 @@ $('dist').oninput = e => { anim = 0; focusT = e.target.value / 1000; shoot(); };
 $('stop').oninput = e => { stopK = +e.target.value; shoot(); };
 $('blades').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; blades = +b.dataset.b; $('blades').querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); shoot(); };
 const ease = k => k * k * (3 - 2 * k);
-$('pull').onclick = () => { const a = tOf(Camera.MARKS[1][1]), b = tOf(Camera.MARKS[4][1]); setFocus(a); run(4200, k => setFocus(a + (b - a) * ease(Math.max(0, k * 1.25 - .25)))); };
+$('pull').onclick = () => { const E = Camera.MARKS.find(m => m[0] === 'Earth'), J = Camera.MARKS.find(m => m[0] === 'Jupiter'), a = tOf(E[1]), b = tOf(J[1]); go(E); const from = aim, to = land(J); run(4200, k => { const e = ease(Math.max(0, k * 1.25 - .25)); aim = [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e]; setFocus(a + (b - a) * e); }); };
+$('punch').onclick = () => { punched = !punched; $('punch').setAttribute('aria-pressed', punched); $('punch').textContent = punched ? 'Pull back out' : 'Punch in'; shoot(); };
 $('play').onclick = () => { if (anim) { anim = 0; $('play').textContent = 'Watch it evolve'; return; } $('play').textContent = 'Pause'; const n = line.length - 1; let shown = -1; run(16000, k => { const i = Math.round(n * k ** 1.7); if (i !== shown) { shown = i; setAge(i); } }, () => { $('play').textContent = 'Watch it evolve'; }); };
 $('home').onclick = () => load(D.hero);
-$('cam').onclick = e => { const r = $('cam').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2; let best = null, bd = 1e9; for (const m of Camera.MARKS) { let q = Math.hypot((m[2] / m[1] * 50 / 18 - x) * 1.5, m[3] / m[1] * 50 / 12 - y); if (m[1] > 2000) q = m[1] < 3000 ? (y > .32 ? .2 : 9) : (y < .1 ? .22 : 9); if (q < bd) { bd = q; best = m; } } anim = 0; if (best) setFocus(tOf(best[1])); };
+$('cam').onclick = e => {
+  const r = $('cam').getBoundingClientRect(), c = crop(), x = c[0] + c[2] * ((e.clientX - r.left) / r.width * 2 - 1), y = c[1] + c[2] * (1 - (e.clientY - r.top) / r.height * 2); let best = null, bd = 1e9;
+  for (const m of Camera.MARKS) { const l = land(m); let q = Math.hypot((l[0] - x) * 1.5, l[1] - y); if (m[1] > 2000) q = m[1] < 3000 ? (y > .32 ? .2 : 9) : (y < .1 ? .22 : 9); if (q < bd) { bd = q; best = m; } }
+  anim = 0; if (best) { aim = best[1] > 2000 ? [x, y] : land(best); setFocus(tOf(best[1])); }
+};
 addEventListener('resize', () => { if (lens) shoot(); }); const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; }); io.observe($('view'));
 
 (async () => {
   try { D = await (await fetch('data.json')).json(); } catch (e) { $('msg').textContent = 'The lens data did not load. Reload the page to try again.'; return; }
-  O.setGlass(D.glass); $('marks').innerHTML = Camera.MARKS.map((m, i) => `<button data-i="${i}">${m[0][0].toUpperCase() + m[0].slice(1)}</button>`).join(''); $('marks').onclick = e => { const b = e.target.closest('button'); if (b) { anim = 0; setFocus(tOf(Camera.MARKS[b.dataset.i][1])); } };
+  O.setGlass(D.glass); $('marks').innerHTML = Camera.MARKS.map((m, i) => `<button data-i="${i}">${m[0][0].toUpperCase() + m[0].slice(1)}</button>`).join(''); $('marks').onclick = e => { const b = e.target.closest('button'); if (b) { anim = 0; go(Camera.MARKS[b.dataset.i]); } };
   accidents(); wall(); strip(); const ro = new ResizeObserver(strip); ro.observe($('race'));
-  focusT = tOf(Camera.MARKS[1][1]); $('dist').value = Math.round(focusT * 1000); $('cam').style.opacity = 0; await load(D.hero);
+  focusT = tOf(Camera.MARKS[1][1]); aim = land(Camera.MARKS[1]); $('dist').value = Math.round(focusT * 1000); $('cam').style.opacity = 0; await load(D.hero);
   // the still photograph stays up, and the dials work, while the camera gets ready
   cam = await Camera.create($('cam'), m => { $('msg').textContent = m + ' This still was taken with the first lens. The drawings and dials still work.'; $('cam').hidden = true; });
   if (cam) { $('msg').textContent = ''; $('cam').style.opacity = 1; shoot(); } window.ready = true; if (!window.HOLD) requestAnimationFrame(tick);
-  window.dev = { load, setAge, setFocus, fit, go: (n, s, p, q) => { quality = q || 1; fit(); for (let i = 0; i < n; i++) cam.step(s, p); cam.show(); cam.finish(); }, set stop(k) { stopK = k; shoot(); }, get D() { return D; } };
+  window.dev = { size: () => [cam.w, $('cam').width], load, setAge, setFocus, fit, go: (n, s, p, q) => { fit(q || 1); for (let i = 0; i < n; i++) cam.step(s, p); cam.show(); cam.finish(); }, set stop(k) { stopK = k; shoot(); }, get D() { return D; } };
 })();
 }

@@ -13,7 +13,7 @@ def fonts(s, css):
 js = lambda t: t.replace('</script', '<\\/script')
 data = lambda i, text: f'<script type="application/json" id="{i}">' + text.replace('</', '<\\/') + '</script>'
 def finish(s, name):
-    s = sub(s, '<!DOCTYPE html>\n', f'<!DOCTYPE html>\n<!-- {name} | v1 | 12_24_2026 | self-contained copy, works offline -->\n')
+    s = sub(s, '<!DOCTYPE html>\n', f'<!DOCTYPE html>\n<!-- {name} | v2 | 12_25_2026 | self-contained copy, works offline -->\n')
     open('../index.html', 'w').write(s)
     print('wrote ../index.html', round(len(s) / 1e6, 2), 'MB')
 

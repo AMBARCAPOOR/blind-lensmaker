@@ -24,6 +24,7 @@ p{margin:0 0 1em;max-width:34em}a{color:var(--glass)}
 #view{position:relative;background:#0b0711 url(still.jpg) center/cover;aspect-ratio:3/2;overflow:hidden;border-radius:3px}
 #cam{display:block;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
 #msg{position:absolute;inset:auto 0 0 0;padding:12px 16px;font:400 15px/1.35 Jost,sans-serif;background:rgba(20,8,26,.82)}#msg:empty{display:none}
+#punch{position:absolute;top:10px;right:10px;background:rgba(20,8,26,.78)}#punch:hover{background:#613069}#punch[aria-pressed=true]{background:var(--glass)}
 #draw{display:block;width:100%;height:auto;max-height:min(33vh,330px);margin-top:6px}
 .panel{display:grid;gap:10px;align-content:start}
 .row{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:baseline}.row label{font-weight:500;font-size:16px}.row output{justify-self:end;font-size:16px;color:var(--soft);text-align:right}
@@ -44,7 +45,7 @@ button:hover{background:#613069}button[aria-pressed=true]{background:var(--glass
 <p>Nobody designed the lens that took this picture. It began as one flat pane of glass, and a program that knows nothing except how glass bends light bred it into a camera lens.</p>
 <p>Drag the orange dial to walk back through its ancestors.</p>
 </div>
-<div class="shot"><div id="view"><canvas id="cam" aria-label="Photograph of a lamp-lit model of the planets at night, taken through the evolved lens"></canvas><div id="msg" role="status">Grinding glass…</div></div>
+<div class="shot"><div id="view"><canvas id="cam" aria-label="Photograph of a lamp-lit model of the planets at night, taken through the evolved lens"></canvas><button id="punch" aria-pressed="false">Punch in</button><div id="msg" role="status">Grinding glass…</div></div>
 <svg id="draw" role="img" aria-label="Cross-section of the lens with light passing through it"></svg></div>
 <div class="panel">
 <div class="row"><label for="age">Ancestor</label><output id="ageO"></output><input type="range" id="age" min="0" max="1" value="1"></div>
@@ -62,7 +63,7 @@ button:hover{background:#613069}button[aria-pressed=true]{background:var(--glass
 <div><h2>Your marks</h2><div class="btns" id="marks"></div><div class="btns" style="margin-top:14px"><button class="go" id="pull">Pull focus, Earth to Jupiter</button></div></div>
 <div><h2>Shape of the iris</h2><div class="btns" id="blades"><button data-b="0" aria-pressed="true">Round hole</button><button data-b="6" aria-pressed="false">6 blades</button><button data-b="9" aria-pressed="false">9 blades</button></div>
 <p style="margin:14px 0 0;font-size:17px">Close the iris a stop or two and the discs behind the planets take its shape.</p></div>
-<div><h2>Nothing is blurred on purpose</h2><p style="font-size:17px;margin:0">Every speck is a ray of one colour traced through each glass surface to the sensor. The soft discs, their squeezed shape near the edges and the colour fringes are the lens’s own faults. The picture starts grainy and clears as more light arrives. Click anything in it to focus there.</p></div>
+<div><h2>Nothing is blurred on purpose</h2><p style="font-size:17px;margin:0">Every speck is a ray of one colour traced through each glass surface to the sensor. The soft discs, their squeezed shape near the edges and the colour fringes are the lens’s own faults. The picture starts grainy and clears as more light arrives. Click anything in it to focus there, and use Punch in to check it up close, on the chart beside Earth for instance.</p></div>
 </div></section>
 
 <style>

@@ -42,7 +42,7 @@ const Optics = (() => {
   }
   // sensor position that makes the tightest dot on the axis for something `dist` away
   function focus(L, dist, stopR) {
-    const rays = [], R = Math.min(12.5, L.S[0].h);
+    const rays = [], R = Math.min(12.5, L.S[0].h) * Math.min(1, stopR / L.stopR); // the test rays shrink with the iris, or a small iris stops them all
     for (let k = 1; k <= 9; k++) { const h = R * Math.sqrt(k / 9.5), len = Math.hypot(h, dist); const r = forward(L, [0, 0, -dist], [0, h / len, dist / len], .5461, stopR); if (r) rays.push(r); }
     const base = L.sensor + 2500 / Math.max(60, dist - 50); if (rays.length < 3) return base;
     let a = 0, b = 0; for (const r of rays) { const u = r.m / r.n, y0 = r.y - u * r.z; a += u * u; b += u * y0; }

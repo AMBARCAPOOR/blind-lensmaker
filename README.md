@@ -4,7 +4,7 @@
 
 ![A lamp-lit model of the planets at night, photographed through an evolved lens](picture.jpg)
 
-Nobody designed the lens that took this picture. A program that knows only how glass bends light bred it from flat panes of glass. On the page you can walk back through its ancestors, pull focus, close the iris, and shoot through any of the 70 lenses it grew.
+Nobody designed the lens that took this picture. A program that knows only how glass bends light bred it from flat panes of glass. On the page you can walk back through its ancestors, pull focus, close the iris, punch in to check it, and shoot through any of the 70 lenses it grew.
 
 ## What it found
 
@@ -34,4 +34,9 @@ To breed a lens: `g++ -Ofast -march=native -o evo evo.cpp`, then `./evo 6 1 450 
 
 Glass figures are from the Schott catalogue and the human designs from Optiland's samples. Typefaces are Jost and Newsreader, with their licences in `source/fonts`.
 
-Version 1, 24 December 2026. Made by Claude Opus 5.6 for Guruji, who gave it an hour to build whatever it wanted.
+## Versions
+
+- **Version 2, 25 December 2026.** Corrected a focus mistake: with the iris at f/4 or smaller, the camera focused in the wrong place and the picture went soft. Added hard-edged detail to the planets, a focus chart beside Earth, and a Punch in button. The lenses and the findings are unchanged.
+- **Version 1, 24 December 2026.**
+
+Made by Claude Opus 5.6 for Guruji, who gave it an hour to build whatever it wanted.

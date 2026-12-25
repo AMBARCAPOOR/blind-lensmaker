@@ -9,6 +9,7 @@ uniform int uM, uK;    // surface count, hole sits after surface uK (-1 = in fro
 uniform vec4 uStop;    // z, radius, blade count, rotation
 uniform float uSensor;
 uniform vec2 uHalf;    // half sensor size, mm
+uniform vec3 uCrop;    // centre and size of the part of the frame being looked at
 uniform uint uFrame;
 float idx(int i,float um){vec4 g=uG[i];if(g.x<1.)return 1.;float q=um*um;return g.x+g.y*q+g.z/q+g.w/(q*q);}
 bool hole(vec2 p){float r=length(p);if(r>uStop.y)return false;if(uStop.z<3.)return true;
@@ -37,6 +38,7 @@ vec3 lobe(float um){vec3 a=(um*1000.-vec3(604.,545.,452.))/vec3(26.,24.,18.);ret
 const vec3 SUN=vec3(0.,14.,760.);const float SR=23.;
 const float TB=-130.;
 const int NP=7;
+const vec2 CH=vec2(47.,-34.); // focus chart, 603mm from the lens
 const vec4 PL[NP]=vec4[NP](vec4(-60.,4.,782.,7.5),vec4(84.,-8.,838.,13.),vec4(88.,2.,618.,17.),vec4(-96.,-14.,634.,12.),vec4(222.,26.,905.,36.),vec4(-212.,44.,930.,27.),vec4(112.,17.,604.,4.6));
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -73,6 +75,8 @@ void prim(vec3 o,vec3 d,bool shadow,inout float T,inout vec3 N,inout int M){floa
   // engraved ring: flat top and outer wall
   t=(-104.-o.y)/d.y;if(t>.01&&t<T){vec3 p=o+d*t;float r=length(p.xz-SUN.xz);if(r>226.&&r<256.){T=t;N=vec3(0,1,0);M=20;}}
   {vec2 q=o.xz-SUN.xz;float a=dot(d.xz,d.xz),b=dot(q,d.xz),c=dot(q,q)-256.*256.,h=b*b-a*c;if(h>0.){h=sqrt(h);t=(-b-h)/a;float y=o.y+t*d.y;if(t>.01&&t<T&&y<-104.&&y>-111.){T=t;N=vec3((q+d.xz*t)/256.,0.).xzy;M=2;}}}
+  t=(603.-o.z)/d.z;if(t>.01&&t<T){vec2 q=(o+d*t).xy-CH;if(abs(q.x)<17.&&abs(q.y)<17.){T=t;N=vec3(0,0,-1);M=22;}}
+  t=cap(o,d,vec3(CH.x,TB,605.2),vec3(CH.x,CH.y+10.,605.2),1.5,n);if(t<T){T=t;N=n;M=2;}
   // Saturn's ring
   {vec3 c=PL[5].xyz,u=normalize(vec3(.28,.93,-.28));t=dot(c-o,u)/dot(d,u);if(t>.01&&t<T){float r=length(o+d*t-c);if(r>34.&&r<56.&&!(r>47.&&r<48.6)){T=t;N=u;M=21;}}}
   // tilted hoop, found by stepping along the ray
@@ -88,14 +92,22 @@ vec3 lightAt(vec3 p,vec3 n,bool thin,inout uint s){bool lamp=rnd(s)<.6;vec3 j=ve
   vec3 L=(lamp?SUN+j*SR*.62:KEY+j*55.)-p;float D=length(L);L/=D;float c=dot(n,L),k=1.;if(thin&&c<0.){c=-c;n=-n;k=.5;}if(c<=0.)return vec3(0);
   float T=lamp?D-SR*.7:D;vec3 N;int M=0;prim(p+n*.05,L,true,T,N,M);if(M>0)return vec3(0);
   return k*c/(D*D)*(lamp?vec3(1.,.66,.34)*SR*SR*158.:vec3(.74,.80,1.)*1.35e6);}
+// fine engraved lines of latitude and longitude, every st degrees, w degrees wide
+float grid(vec3 n,float st,float w){float la=asin(clamp(n.y,-1.,1.))*57.29578,lo=atan(n.x,-n.z)*57.29578,k=1./max(.15,cos(la*.0174533));
+  return abs(fract(la/st+.5)-.5)*st<w||(abs(la)<90.-st&&abs(fract(lo/st+.5)-.5)*st<w*k)?1.:0.;}
+// craters: x is a hard rim, y the floor
+vec2 pits(vec3 q){vec3 c=floor(q);float rim=0.,fl=0.;for(int i=0;i<27;i++){vec3 g=c+vec3(i%3,(i/3)%3,i/9)-1.;float h=h3(g+.7),r=.16+.34*h*h;float d=length(q-g-.2-.6*vec3(h3(g+3.1),h3(g+7.7),h3(g+11.3)));if(d<r)fl=max(fl,h);if(abs(d-r)<.028)rim=1.;}return vec2(rim,fl);}
 vec3 pal(int m,vec3 p,vec3 n){
-  if(m==4)return mix(vec3(.34,.31,.29),vec3(.62,.57,.52),fbm(n*7.))*(.7+.5*smoothstep(.3,.6,vn(n*13.)));
-  if(m==5)return mix(vec3(.86,.70,.44),vec3(.95,.86,.66),fbm(n*vec3(3.,9.,3.)+fbm(n*4.)*2.));
-  if(m==6){float l=fbm(n*3.1+4.),c=smoothstep(.52,.62,fbm(n*vec3(4.,8.,4.)+9.));vec3 a=l>.52?mix(vec3(.20,.42,.16),vec3(.62,.50,.28),smoothstep(.54,.68,l)):mix(vec3(.03,.13,.36),vec3(.08,.34,.52),smoothstep(.40,.52,l));if(abs(n.y)>.88)a=vec3(.9);return mix(a,vec3(.93),c*.85);}
-  if(m==7)return mix(vec3(.62,.24,.11),vec3(.83,.44,.24),fbm(n*5.))*(n.y>.90?1.9:1.);
-  if(m==8){float y=n.y*9.+fbm(n*vec3(5.,14.,5.))*1.5;vec3 a=mix(vec3(.80,.62,.44),vec3(.93,.86,.74),.5+.5*sin(y*2.1));a=mix(a,vec3(.60,.34,.20),smoothstep(.55,.95,sin(y*1.3+1.)));vec2 g=vec2(n.x+.36,n.y+.28)/vec2(.24,.11);if(n.z<0.)a=mix(a,vec3(.72,.24,.13),smoothstep(1.1,.8,length(g)));return a;}
-  if(m==9)return mix(vec3(.80,.68,.44),vec3(.93,.84,.62),.5+.5*sin(n.y*17.));
-  return vec3(.72,.70,.67)*(.6+.6*fbm(n*6.));}
+  if(m==4){vec2 c=pits(n*4.2),e=pits(n*9.+5.);vec3 a=mix(vec3(.46,.42,.38),vec3(.62,.57,.51),step(.5,fbm(n*6.)));a*=1.-.32*step(.1,c.y);a=mix(a,vec3(.86,.82,.76),max(c.x,e.x*.7));return a;}
+  if(m==5){float f=fbm(n*vec3(2.6,6.,2.6)+fbm(n*3.2)*2.2);vec3 a=mix(vec3(.80,.62,.36),vec3(.97,.88,.68),smoothstep(.35,.65,f));float k=abs(fract(f*15.)-.5);return a*(k<.055?.34:1.);}
+  if(m==6){float l=fbm(n*3.1+4.)+.10*(vn(n*34.)-.5)+.05*(vn(n*71.)-.5),c=smoothstep(.565,.60,fbm(n*vec3(5.,10.,5.)+fbm(n*9.)*1.2+9.)+.05*(vn(n*60.)-.5));
+    vec3 a=l>.52?mix(vec3(.16,.36,.12),vec3(.66,.52,.28),smoothstep(.54,.66,l+.12*(vn(n*46.)-.5))):mix(vec3(.02,.10,.32),vec3(.06,.30,.50),smoothstep(.42,.52,l));
+    if(abs(l-.52)<.006)a=vec3(.03,.025,.02);if(abs(n.y)>.90+.03*vn(n*20.))a=vec3(.9);a=mix(a,vec3(.95),c*.8);return a*(grid(n,15.,.36)>.5?.22:1.);}
+  if(m==7){float f=fbm(n*4.+2.)+.08*(vn(n*30.)-.5);vec3 a=mix(vec3(.80,.40,.20),vec3(.90,.55,.32),vn(n*17.));if(f<.47)a=vec3(.36,.15,.09);if(abs(f-.47)<.005)a=vec3(.10,.04,.03);vec2 c=pits(n*5.+1.);a*=1.-.45*c.x;if(n.y>.88+.03*vn(n*16.))a=vec3(.95,.93,.90);return a*(grid(n,20.,.45)>.5?.30:1.);}
+  if(m==8){float y=n.y*9.+fbm(n*vec3(5.,14.,5.))*1.5+.12*vn(n*40.),b=sin(y*2.1);vec3 a=b>.35?vec3(.95,.88,.76):b>-.25?vec3(.86,.70,.50):vec3(.62,.36,.21);if(abs(b-.35)<.035||abs(b+.25)<.035)a*=.42;a*=.9+.2*vn(n*vec3(8.,60.,8.));
+    vec2 g=vec2(n.x+.36,n.y+.28)/vec2(.24,.11);float r=length(g);if(n.z<0.){if(r<1.)a=mix(vec3(.80,.30,.17),vec3(.66,.20,.11),step(.5,fract(r*3.2)));if(abs(r-1.)<.045)a=vec3(.12,.05,.03);}return a;}
+  if(m==9){float b=sin(n.y*17.);vec3 a=b>0.?vec3(.93,.84,.62):vec3(.82,.70,.45);return a*(abs(b)<.07||abs(sin(n.y*51.))<.035?.40:1.);}
+  vec2 c=pits(n*3.),e=pits(n*7.+2.);vec3 a=mix(vec3(.50,.49,.47),vec3(.74,.72,.69),step(.48,fbm(n*4.)));return mix(a*(1.-.25*step(.1,c.y)),vec3(.92),max(c.x,e.x*.6));}
 vec3 shade(vec3 o,vec3 d,float T,vec3 N,int M,inout uint s,out vec3 ro,out vec3 rd,out vec3 rk){
   rk=vec3(0);vec3 p=o+d*T;if(M==0)return sky(d);if(dot(N,d)>0.)N=-N;
   if(M==3){float c=-dot(N,d);return vec3(1.,.60,.25)*mix(.9,7.5,pow(max(c,0.),2.2))*(.9+.2*vn(p*.35));}
@@ -109,11 +121,17 @@ vec3 shade(vec3 o,vec3 d,float T,vec3 N,int M,inout uint s,out vec3 ro,out vec3 
       if(ink>.5)return vec3(.05,.03,.02)*(E+amb*3.);rough=.09;}
     vec3 j=vec3(rnd(s),rnd(s),rnd(s))*2.-1.;rd=normalize(reflect(d,N)+j*rough);if(dot(rd,N)<0.)rd=reflect(rd,N);ro=p+N*.06;rk=tint*.85;
     return tint*(E*.34/3.14+amb*.6);}
+  if(M==22){vec2 q=p.xy-CH,c=abs(q);float r=length(q),a=atan(q.y,q.x),v=.84;
+    if(r<12.2)v=r<.45?.03:(sin(a*36.)>0.?.84:.03);else if(r<12.7)v=.03;
+    // bars in the corners: 1, 2, 3 and 4 pairs a millimetre, two ways round
+    vec2 k=c-vec2(13.3);if(max(abs(k.x),abs(k.y))<2.3){float f=q.x<0.?(q.y>0.?1.:2.):(q.y>0.?3.:4.);v=abs(k.x)<.12?.84:sin((k.x>0.?q.x:q.y)*f*6.2831853)>0.?.84:.03;}
+    if(max(c.x,c.y)>16.4)v=.03;
+    return vec3(v)*(E/3.14+amb*1.6);}
   if(M==1){float g=fbm(vec3(p.x*.012+fbm(p*.004)*3.,p.z*.10,3.)),pl=floor((p.x+900.)/118.);float seam=smoothstep(.9,.3,abs(fract((p.x+900.)/118.)-.5)*118.<58.2?1.:0.);
-    vec3 a=mix(vec3(.17,.075,.040),vec3(.40,.21,.105),g)*(.75+.5*h1(pl))*(1.-.8*seam);float f=.035+.75*pow(1.-max(0.,-d.y),5.);
+    vec3 a=mix(vec3(.17,.075,.040),vec3(.40,.21,.105),g)*(.75+.5*h1(pl))*(1.-.8*seam);float f=.035+.75*pow(max(0.,1.-max(0.,-d.y)),5.);
     vec3 j=vec3(rnd(s),rnd(s),rnd(s))*2.-1.;rd=normalize(reflect(d,N)+j*.035);rd.y=abs(rd.y);ro=p+N*.06;rk=vec3(f*.8);return a*(E/3.14+amb*.9);}
-  vec3 a=M==21?mix(vec3(.60,.49,.33),vec3(.90,.80,.60),.5+.5*sin(length(p-PL[5].xyz)*2.3)):pal(M,p,N);
-  float fr=.03+.5*pow(1.-max(0.,-dot(N,d)),5.);rd=reflect(d,N);ro=p+N*.06;rk=vec3(fr);
+  vec3 a=M==21?(vec3(.88,.77,.56)*(abs(fract(length(p-PL[5].xyz)*.62)-.5)<.10?.38:fract(length(p-PL[5].xyz)*.155)<.5?1.:.78)):pal(M,p,N);
+  float fr=.03+.5*pow(max(0.,1.-max(0.,-dot(N,d))),5.);rd=reflect(d,N);ro=p+N*.06;rk=vec3(fr);
   return a*(E/3.14+amb);}
 `;
   const NLAMP = 200;
@@ -129,7 +147,7 @@ void lamp(int k,inout uint s,out vec3 p,out vec3 c){float f=float(k);
     c*=(.25+1.6*pow(h1(f+13.),3.))*3.6e-5*z*z;}
 }
 bool blocked(vec3 o,vec3 d,float T){for(int i=0;i<NP;i++)if(sph(o,d,PL[i].xyz,PL[i].w)<T)return true;vec3 n;
-  if(sph(o,d,SUN,SR)<T)return true;if(cap(o,d,vec3(0.,TB,760.),vec3(0.,-9.,760.),7.,n)<T)return true;
+  if(sph(o,d,SUN,SR)<T)return true;{float t=(603.-o.z)/d.z;vec2 q=abs((o+d*t).xy-CH);if(t<T&&max(q.x,q.y)<17.)return true;}if(cap(o,d,vec3(0.,TB,760.),vec3(0.,-9.,760.),7.,n)<T)return true;
   if(d.y<0.){float t=(TB-o.y)/d.y;if(t<T&&o.z+d.z*t<1290.&&o.z+d.z*t>300.)return true;}
   vec3 c=PL[5].xyz,u=normalize(vec3(.28,.93,-.28));float t=dot(c-o,u)/dot(d,u);if(t>0.&&t<T){float r=length(o+d*t-c);if(r>34.&&r<56.)return true;}return false;}
 `;
@@ -147,14 +165,14 @@ vec3 radiance(vec3 o,vec3 d,inout uint s){vec3 sum=vec3(0),k=vec3(1);
 void main(){uvec2 q=uvec2(gl_FragCoord.xy);uint s=q.x*1973u+q.y*9277u+uFrame*26699u;pcg(s);
   uint s0=q.x*7919u+q.y*104729u+17u;pcg(s0);vec4 cp=vec4(rnd(s0),rnd(s0),rnd(s0),rnd(s0));vec3 sum=vec3(0);
   for(int k=0;k<uSpp;k++){float n=float(uFrame)*float(uSpp)+float(k);vec4 u=fract(cp+n*vec4(.7548776662,.5698402910,.8191725134,.6180339887));
-    vec2 uv=(gl_FragCoord.xy+vec2(u.z,rnd(s)))/uRes*2.-1.;vec2 P=-uv*uHalf;                       // the picture lands upside down
+    vec2 uv=(gl_FragCoord.xy+vec2(u.z,rnd(s)))/uRes*2.-1.;uv=uCrop.xy+uv*uCrop.z;vec2 P=-uv*uHalf;                       // the picture lands upside down
     float r=length(P);vec2 e=r>1e-4?P/r:vec2(0,1);float b=clamp(r/21.8*11.,0.,10.999);int i=int(b);vec4 B0=uPB[i],B1=uPB[i+1];
     float X=max(B0.x,B1.x),lo=min(B0.y,B1.y),hi=max(B0.z,B1.z);float lx=mix(-X,X,u.x),ly=mix(lo,hi,u.y);
     vec2 L=e*ly+vec2(-e.y,e.x)*lx;float h=uSensor-uS[uM-1].y;vec3 o0=vec3(P,uSensor),d0=normalize(vec3(L-P,-h));
     float w=pow(-d0.z,4.)*2.*X*(hi-lo)/(h*h);
     float jw=(u.w-.5)*2.;vec3 ums=vec3(.604+.040*jw,.545+.036*jw,.452+.028*jw);
     for(int c=0;c<3;c++){vec3 o=o0,d=d0;if(!through(o,d,ums[c],true))continue;
-      vec3 wo=vec3(o.xy,-o.z),wd=vec3(d.xy,-d.z);uint sc=s;vec3 v=radiance(wo,wd,sc);sum[c]+=v[c]*w;}
+      vec3 wo=vec3(o.xy,-o.z),wd=vec3(d.xy,-d.z);uint sc=s;vec3 v=radiance(wo,wd,sc);float g=v[c]*w;if(g>=0.&&g<1e5)sum[c]+=g;}
     pcg(s);}
   O=vec4(sum*uExp/float(uSpp),1.);}`;
   const splatVS = HEAD + LENS + SCENE + LAMPS + `
@@ -164,8 +182,8 @@ void main(){int k=gl_VertexID%${NLAMP};uint s=uint(gl_VertexID)*747796405u+uFram
   vec3 d=A-o;float D=length(d);d/=D;float um=mix(.40,.69,rnd(s));vec3 w=lobe(um)*290.;
   if(blocked(vec3(A.xy,-A.z),vec3(-d.xy,d.z),D))return;
   vec3 oo=A-d*8.;if(!through(oo,d,um,false))return;float t=(uSensor-oo.z)/d.z;vec2 P=oo.xy+d.xy*t;
-  vec2 ndc=-P/uHalf;if(abs(ndc.x)>1.||abs(ndc.y)>1.)return;gl_Position=vec4(ndc,0,1);
-  float px=4.*uHalf.x*uHalf.y/(uRes.x*uRes.y);vC=c*w*(3.14159*uFront.y*uFront.y*d.z/(D*D))/uPer/px*uExp;}`;
+  vec2 ndc=(-P/uHalf-uCrop.xy)/uCrop.z;if(abs(ndc.x)>1.||abs(ndc.y)>1.)return;gl_Position=vec4(ndc,0,1);
+  float px=4.*uHalf.x*uHalf.y*uCrop.z*uCrop.z/(uRes.x*uRes.y);vC=c*w*(3.14159*uFront.y*uFront.y*d.z/(D*D))/uPer/px*uExp;}`;
   const splatFS = HEAD + 'in vec3 vC;out vec4 O;void main(){O=vec4(vC,0);}';
   const accFS = HEAD + 'uniform sampler2D a,b,c;uniform float k;out vec4 O;void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 n=texelFetch(b,p,0).rgb+texelFetch(c,p,0).rgb;O=vec4(mix(texelFetch(a,p,0).rgb,min(n,vec3(4e3)),k),1);}';
   const showFS = HEAD + `uniform sampler2D a;uniform vec2 uRes,uOut;out vec4 O;
@@ -192,7 +210,7 @@ void main(){vec2 u=gl_FragCoord.xy/uOut;vec3 c=texture(a,u).rgb;float l=dot(c,ve
       const L = st.lens, a = new Float32Array(60), g = new Float32Array(60);
       L.S.forEach((s, i) => { a.set([s.c, s.z, s.h, 0], i * 4); if (s.g) g.set(st.glass[s.g].slice(0, 4), i * 4); });
       gl.uniform4fv(U(P, 'uS'), a); gl.uniform4fv(U(P, 'uG'), g); gl.uniform1i(U(P, 'uM'), L.S.length); gl.uniform1i(U(P, 'uK'), L.sk);
-      gl.uniform4f(U(P, 'uStop'), L.stopZ, st.stopR, st.blades, .3); gl.uniform1f(U(P, 'uSensor'), st.sensor); gl.uniform2f(U(P, 'uHalf'), 18, 18 * H / W); gl.uniform1ui(U(P, 'uFrame'), seq >>> 0); gl.uniform2f(U(P, 'uRes'), W, H); gl.uniform1f(U(P, 'uExp'), st.expo);
+      gl.uniform4f(U(P, 'uStop'), L.stopZ, st.stopR, st.blades, .3); gl.uniform1f(U(P, 'uSensor'), st.sensor); gl.uniform2f(U(P, 'uHalf'), 18, 18 * H / W); gl.uniform1ui(U(P, 'uFrame'), seq >>> 0); gl.uniform2f(U(P, 'uRes'), W, H); { const c = st.crop || [0, 0, 1]; gl.uniform3f(U(P, 'uCrop'), c[0], c[1], c[2]); } gl.uniform1f(U(P, 'uExp'), st.expo);
     }
     const bind = (P, n, t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U(P, n), i); };
     function step(spp, per) {
@@ -207,6 +225,6 @@ void main(){vec2 u=gl_FragCoord.xy/uOut;vec3 c=texture(a,u).rgb;float l=dot(c,ve
     return { gl, size, set, step, show, finish: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)), get frame() { return frame; }, get w() { return W; } };
   }
   // things a focus puller would mark, in the same space as the scene
-  const MARKS = [['Mars', 634 - 12, -96, -14], ['Earth', 618 - 17, 88, 2], ['the lamp', 760 - 23, 0, 14], ['Venus', 838 - 13, 84, -8], ['Jupiter', 905 - 36, 222, 26], ['Saturn', 930 - 27, -212, 44], ['string lights', 2350, 300, 420], ['the town', 60000, 9000, -3000]];
+  const MARKS = [['focus chart', 603, 47, -34], ['Earth', 618 - 15, 88, 2], ['Mars', 634 - 11, -96, -14], ['the lamp', 760 - 23, 0, 14], ['Venus', 838 - 13, 84, -8], ['Jupiter', 905 - 36, 222, 26], ['Saturn', 930 - 27, -212, 44], ['string lights', 2350, 300, 420], ['the town', 60000, 9000, -3000]];
   return { create, MARKS };
 })();
